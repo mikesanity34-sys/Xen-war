@@ -1,0 +1,40 @@
+name: Build Xen Warrior (Android arm64)
+
+on:
+  push:
+  workflow_dispatch:
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Extract port zip
+        run: |
+          [ -f xenwar-port.zip ] || { echo "::error::Upload xenwar-port.zip to the repository root"; exit 1; }
+          unzip -q xenwar-port.zip -d "$RUNNER_TEMP"
+          mv "$RUNNER_TEMP/hlsdk-xenwar" "$RUNNER_TEMP/src"
+
+      - name: Build APK
+        run: |
+          cd "$RUNNER_TEMP/src/android"
+          bash ./gradlew assembleRelease --no-daemon --stacktrace
+
+      - name: Check and collect
+        run: |
+          mkdir out
+          cp "$RUNNER_TEMP"/src/android/app/build/outputs/apk/release/*.apk out/xenwarrior-arm64.apk
+          unzip -l out/xenwarrior-arm64.apk | tee list.txt
+          grep -q 'lib/arm64-v8a/libclient_android_arm64.so' list.txt
+          grep -q 'lib/arm64-v8a/libspirit_android_arm64.so' list.txt
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: xenwarrior-android-arm64
+          path: out/xenwarrior-arm64.apk
